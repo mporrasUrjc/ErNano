@@ -209,11 +209,11 @@ Los valores base configurados en `Configuration.h` para el modo normal son:
 
 La velocidad base no es constante, sino que se adapta al error actual para circular más rápido en recta y mantener el control en curva:
 
-$$v_{\text{base}} = \mathrm{constrain}\left(160 - 80.0 \cdot |e_k|,\, 80,\, 160\right)$$
+$$v_{\text{base}} = \mathrm{constrain}\left(160 - 80.0 \cdot |e_k|\, 80\, 160\right)$$
 
 A partir de $v_{\text{base}}$ y la corrección $u_k$, `Motors.h` aplica control diferencial saturado en `[-255, +255]`:
 
-$$v_{\text{izq}} = \mathrm{constrain}(v_{\text{base}} + u_k,\; -255,\; 255), \qquad v_{\text{der}} = \mathrm{constrain}(v_{\text{base}} - u_k,\; -255,\; 255)$$
+$$v_{\text{izq}} = \mathrm{constrain}(v_{\text{base}} + u_k,\ -255,\ 255), \qquad v_{\text{der}} = \mathrm{constrain}(v_{\text{base}} - u_k,\ -255,\ 255)$$
 
 `setMotorsSpeed()` admite velocidades negativas: si en una curva cerrada $u_k$ supera a $v_{\text{base}}$, la rueda interior invierte su sentido de giro (`AIN1`/`BIN1` a `LOW`), reduciendo el radio de giro sin perder autoridad de control. La saturación en `[-255, 255]` evita además el desbordamiento de 8 bits en `analogWrite()`.
 

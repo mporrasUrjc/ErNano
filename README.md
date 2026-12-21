@@ -50,12 +50,12 @@ Para organizar la ejecución de las tareas y dar prioridad al control del robot,
 El sistema está formado por dos nodos conectados mediante UART a **9600 bps**. El Arduino UNO se encarga del control del robot, mientras que el ESP32-CAM gestiona la conexión WiFi y el envío de los datos al broker MQTT:
 
 1. **Control en tiempo real (Arduino UNO con FreeRTOS):**
-   - **Sensado y actuación:** `LineControlTask` (prioridad 4, ~32 ms) lee los 3 sensores IR analógicos (`A0-A2`) y controla los 4 motores DC mediante el puente H (`D3`, `D5-D8`). En paralelo, `UltrasonicTask` (prioridad 3, ~48 ms) muestrea el sensor ultrasónico `HC-SR04` (`D12-D13`) para detectar el obstáculo y tomar la medida final en parado.
-   - **Estado compartido:** Todas las tareas acceden a `SharedState`, que protege las variables multibyte con secciones críticas y usa una cola FIFO (`eventQueue` de 3 elementos) para desacoplar la generación de eventos del envío por puerto serie.
-   - **LED y comunicaciones:** `LedTask` (prioridad 1, ~64 ms) actualiza el LED RGB (`D4`), mientras `CommunicationTask` (prioridad 2, ~32 ms) gestiona el handshake inicial (`HELLO` / `READY`), vacía `eventQueue` y envía los `PING` cada 4 s serializados en JSON.
+  - **Sensado y actuación:** `LineControlTask` (prioridad 4, ~16 ms) lee los 3 sensores IR analógicos (`A0-A2`) y controla los 4 motores DC mediante el puente H (`D3`, `D5-D8`). En paralelo, `UltrasonicTask` (prioridad 3, ~32 ms) muestrea el sensor ultrasónico `HC-SR04` (`D12-D13`) para detectar el obstáculo y tomar la medida final en parado.
+  - **Estado compartido:** Todas las tareas acceden a `SharedState`, que protege las variables multibyte con secciones críticas y usa una cola FIFO (`eventQueue` de 3 elementos) para desacoplar la generación de eventos del envío por puerto serie.
+  - **LED y comunicaciones:** `LedTask` (prioridad 1, ~64 ms) actualiza el LED RGB (`D4`), mientras `CommunicationTask` (prioridad 2, ~32 ms) gestiona el handshake inicial (`HELLO` / `READY`), vacía `eventQueue` y envía los `PING` cada 4 s serializados en JSON.
 2. **Pasarela IoT (AI-Thinker ESP32-CAM):**
-   - **Enlace serie (`Serial2`):** Recibe las tramas terminadas en `\n` desde el Arduino por los pines `GPIO 33` (`RXD2`) y `GPIO 4` (`TXD2`) con un buffer RX ampliado a 1024 B, dejando `Serial` (USB) libre para depuración.
-   - **WiFi y MQTT:** `CommunicationManager` gestiona la conexión a `eduroam` (WPA2-PEAP) o a una red personal, abre sesión con el broker `193.147.79.117:21883`, avisa al Arduino con `READY` y publica en `/SETR/2026/15/` los mensajes recibidos por serie que comienzan con `{`.
+  - **Enlace serie (`Serial2`):** Recibe las tramas terminadas en `\n` desde el Arduino por los pines `GPIO 33` (`RXD2`) y `GPIO 4` (`TXD2`) con un buffer RX ampliado a 1024 B, dejando `Serial` (USB) libre para depuración.
+  - **WiFi y MQTT:** `CommunicationManager` gestiona la conexión a `eduroam` (WPA2-PEAP) o a una red personal, abre sesión con el broker `193.147.79.117:21883`, avisa al Arduino con `READY` y publica en `/SETR/2026/15/` los mensajes recibidos por serie que comienzan con `{`.
 
 ### Flujo de datos entre módulos
 
@@ -141,7 +141,7 @@ La bandera `onLine` se activa si cualquiera de los tres sensores supera `600`, s
 
 ### Modelo de ejecución y planificador en AVR
 
-En el Arduino UNO se emplea `Arduino_FreeRTOS` con **planificación apropiativa por prioridades fijas**. En el ATmega328P la base de tiempos del kernel procede del *Watchdog Timer* (WDT) configurado con `WDTO_15MS`, que establece un periodo nominal de **1 tick $\approx$ 16 ms**, con una frecuencia nominal de unos **62 Hz** según la configuración de la biblioteca. Los periodos de las tareas se expresan como múltiplos de ese tick (`2`, `3` y `4` ticks), asumiendo la pequeña variación propia del oscilador del WDT.
+En el Arduino UNO se emplea `Arduino_FreeRTOS` con **planificación apropiativa por prioridades fijas**. En el ATmega328P la base de tiempos del kernel procede del *Watchdog Timer* (WDT) configurado con `WDTO_15MS`, que establece un periodo nominal de **1 tick $\approx$ 16 ms**, con una frecuencia nominal de unos **62 Hz** según la configuración de la biblioteca. Los periodos de las tareas se expresan como múltiplos de ese tick (`1`, `2` y `4` ticks), asumiendo la pequeña variación propia del oscilador del WDT.
 
 La prioridad `0` queda reservada para la tarea *Idle* (la función `loop()` vacía). Durante `setup()` se crea la cola FIFO (`eventQueue`) y se inicializan las cuatro tareas mediante `xTaskCreate()`, pasando a cada una el puntero `&state` de la estructura global `SharedState`. A continuación se comprueba que la cola se ha creado correctamente (verificando que el identificador devuelto no sea `NULL`) y que todas las llamadas a `xTaskCreate()` devuelven `pdPASS` y si alguna de estas reservas de memoria falla, `stopSystem()` deshabilita los motores y bloquea la ejecución. Una vez superadas estas comprobaciones, el planificador arranca automáticamente.
 
@@ -149,12 +149,12 @@ La prioridad `0` queda reservada para la tarea *Idle* (la función `loop()` vac�
 
 | Tarea | Prioridad | Periodo (ticks / ms aprox.) | Frecuencia aprox. | Pila (`xTaskCreate`) | Responsabilidad |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **`LineControlTask`** | **4** (Alta) | `2` ticks (~32 ms) | ~31 Hz | `80` | Lectura IR, control PD, búsqueda de línea y parada final |
-| **`UltrasonicTask`** | **3** (Media-Alta) | `3` ticks (~48 ms) | ~21 Hz | `60` | Detección de obstáculos y medición final en reposo |
+| **`LineControlTask`** | **4** (Alta) | `1` tick (~16 ms) | ~62 Hz | `80` | Lectura IR, control PD, búsqueda de línea y parada final |
+| **`UltrasonicTask`** | **3** (Media-Alta) | `2` ticks (~32 ms) | ~31 Hz | `60` | Detección de obstáculos y medición final en reposo |
 | **`CommunicationTask`** | **2** (Media) | `2` ticks (~32 ms) | ~31 Hz | `190` | Handshake UART, vaciado de `eventQueue` y `PING` cada 4 s |
 | **`LedTask`** | **1** (Baja) | `4` ticks (~64 ms) | ~16 Hz | `60` | Indicador visual RGB (azul / verde / rojo) |
 
-Aunque `LineControlTask` y `CommunicationTask` comparten periodo (`2` ticks), las prioridades se han asignado por **criticidad física**: control de trayectoria (`4`) y ultrasonido (`3`) pueden expropiar la CPU a las comunicaciones (`2`) y al LED (`1`), dando prioridad al seguimiento de línea frente al envío de `PING`.
+Las prioridades se han asignado por **criticidad física** (en concordancia además con la frecuencia de cada tarea): `LineControlTask` (`4`, `1` tick) y `UltrasonicTask` (`3`, `2` ticks) pueden expropiar la CPU a `CommunicationTask` (`2`, aunque comparta el periodo de `2` ticks con el ultrasonido) y a `LedTask` (`1`, `4` ticks), dando prioridad al seguimiento de línea y a la detección de obstáculos frente al envío de `PING`.
 
 Dado que el ATmega328P dispone únicamente de 2048 bytes de SRAM, la pila de cada tarea se ha dimensionado teniendo en cuenta las operaciones que realiza: `CommunicationTask` recibe la mayor reserva (`190`) debido a las llamadas a `Serial.print()`, la variable local `UARTMessage` y el buffer de entrada, `LineControlTask` cuenta con `80` para las variables en coma flotante del PD y los contadores y `UltrasonicTask` y `LedTask`, con una lógica más ligera, operan con `60`.
 
@@ -169,9 +169,9 @@ El ciclo completo de la vuelta se gestiona mediante 5 estados (`enum RobotState 
 | Estado | Comportamiento y LED | Condición de transición | Estado destino y eventos MQTT |
 | :--- | :--- | :--- | :--- |
 | **`WAITING_FOR_COMM`** | Motores deshabilitados, estadísticas a cero, envío de `HELLO` cada 1 s. **LED Azul**. | Recepción de `READY` desde el ESP32-CAM. | -> **`FOLLOW_LINE`** (fija `startLapMs`, envía `START_LAP` y primer `PING`). |
-| **`FOLLOW_LINE`** | Control PD adaptativo, actualización de `lastDirection` y conteo IR. **LED Verde** (o rojo en pérdidas puntuales). | 3 lecturas IR seguidas sin línea (`LINE_LOST_SAMPLES`).<br><br>2 lecturas US seguidas $\le 15\text{ cm}$ (`obstacleStopRequested`). | -> **`LINE_SEARCH`** (envía `LINE_LOST` e `INIT_LINE_SEARCH`).<br><br>-> **`STOPPING_OBSTACLE`** (contrafrenado activo y congelación de `stopElapsedTimeMs`). |
-| **`LINE_SEARCH`** | Giro sobre su propio eje (`90`/`-70` PWM) hacia `lastDirection`, invirtiendo a los `900 ms` (detiene los motores a los `4800 ms`). **LED Rojo**. | Cualquier sensor IR detecta línea (`onLine == true`).<br><br>2 lecturas US seguidas $\le 15\text{ cm}$ (`obstacleStopRequested`). | -> **`FOLLOW_LINE`** (iguala `lastError`, envía `STOP_LINE_SEARCH` y `LINE_FOUND`).<br><br>-> **`STOPPING_OBSTACLE`** (contrafrenado activo y congelación de `stopElapsedTimeMs`). |
-| **`STOPPING_OBSTACLE`** | Motores apagados, `PING` pausados y espera `STOP_SETTLE_TICKS` + media de 3 lecturas US en parado. | `UltrasonicTask` termina el promediado y activa `finalDistanceReady`. | -> **`FINISHED_LAP`** (envía `OBSTACLE_DETECTED`, `END_LAP` y `VISIBLE_LINE`). |
+| **`FOLLOW_LINE`** | Control PD adaptativo, actualización de `lastDirection` y conteo IR. **LED Verde** (o rojo en pérdidas puntuales). | 3 lecturas IR seguidas sin línea (`LINE_LOST_SAMPLES`).<br><br>2 lecturas US seguidas $\le 14\text{ cm}$ (`obstacleStopRequested`). | -> **`LINE_SEARCH`** (envía `LINE_LOST` e `INIT_LINE_SEARCH`).<br><br>-> **`STOPPING_OBSTACLE`** (contrafrenado activo y paso a medición final en reposo). |
+| **`LINE_SEARCH`** | Giro sobre su propio eje (`90`/`-70` PWM) hacia `lastDirection`, invirtiendo a los `900 ms` (detiene los motores a los `4800 ms`). **LED Rojo**. | Cualquier sensor IR detecta línea (`onLine == true`).<br><br>2 lecturas US seguidas $\le 14\text{ cm}$ (`obstacleStopRequested`). | -> **`FOLLOW_LINE`** (iguala `lastError`, envía `STOP_LINE_SEARCH` y `LINE_FOUND`).<br><br>-> **`STOPPING_OBSTACLE`** (contrafrenado activo y paso a medición final en reposo). |
+| **`STOPPING_OBSTACLE`** | Motores apagados, `PING` pausados y espera `STOP_SETTLE_TICKS` + media de 3 lecturas US en parado. | `UltrasonicTask` termina el promediado y activa `finalDistanceReady`. | -> **`FINISHED_LAP`** (envía `OBSTACLE_DETECTED`, `END_LAP` con el tiempo calculado al cierre y `VISIBLE_LINE`). |
 | **`FINISHED_LAP`** | Motores deshabilitados (`STBY = LOW`). **LED Azul**. | Reinicio físico del robot para otra ronda. | *(Estado terminal)* |
 
 ### Concurrencia y sincronización entre tareas
@@ -189,7 +189,7 @@ El ciclo completo de la vuelta se gestiona mediante 5 estados (`enum RobotState 
 
 Se descartó el control binario porque genera correcciones bruscas a alta velocidad, y también el control puramente proporcional (P) porque tiende a oscilar al volver al centro tras cada curva. Tampoco se añadió término integral (I): con 3 sensores tan próximos no existe un error estacionario constante que compensar, y en un circuito con curvas enlazadas acumular error integral durante giros cerrados o pérdidas breves de línea puede desestabilizar al robot al salir de la curva.
 
-Dado que `LineControlTask` se ejecuta a periodo fijo $T_s \approx 32\text{ ms}$, $\Delta t$ se absorbe directamente dentro de $K_d$, evitando una división extra en coma flotante en cada ciclo:
+Dado que `LineControlTask` se ejecuta a periodo fijo $T_s \approx 16\text{ ms}$, $\Delta t$ se absorbe directamente dentro de $K_d$, evitando una división extra en coma flotante en cada ciclo:
 
 $$u_k = K_p \cdot e_k + K_d \cdot (e_k - e_{k-1})$$
 
@@ -222,8 +222,8 @@ $$v_{\text{izq}} = \mathrm{constrain}(v_{\text{base}} + u_k,\; -255,\; 255), \qq
 Al estar todos los parámetros centralizados en `Configuration.h`, pasar de la configuración conservadora (**modo normal**) al **modo rápido** no requiere modificar la lógica de las tareas, sino recalibrar de forma conjunta tres bloques de constantes:
 
 - **Ganancias del PD (`PD_KP`, `PD_KD`):** Se reajustan para responder con mayor rapidez al aumentar la velocidad de paso manteniendo la estabilidad en recta y en curva.
-- **Parámetros de seguimiento, búsqueda y frenado:** Se modifican los parámetros de seguimiento (`MAX_STRAIGHT_SPEED`, `MIN_CURVE_SPEED` y `CURVE_BRAKING_GAIN`), junto con las velocidades de recuperación (`SEARCH_FAST_SPEED`, `SEARCH_REVERSE_SPEED`) y la intensidad del pulso de contramarcha (`BRAKE_REVERSE_SPEED`).
-- **Temporización de parada del ultrasonido (`STOP_SETTLE_TICKS` y `BRAKE_PULSE_TICKS`):** Al frenar desde una velocidad mayor, también se ajustan los ticks de espera del ultrasonido para asegurar que el robot quede detenido y asentado antes de tomar las 3 muestras finales y publicar los eventos de cierre por MQTT.
+- **Parámetros de seguimiento, búsqueda y frenado:** Se modifican los parámetros de seguimiento (`MAX_STRAIGHT_SPEED`, `MIN_CURVE_SPEED` y `CURVE_BRAKING_GAIN`), junto con las velocidades de recuperación (`SEARCH_FAST_SPEED`, `SEARCH_REVERSE_SPEED`), el umbral de disparo (`STOP_DISTANCE_CM`) y la intensidad del pulso de contramarcha (`BRAKE_REVERSE_SPEED`).
+- **Temporización de parada del ultrasonido (`STOP_SETTLE_TICKS`, `FINAL_US_SAMPLES` y `BRAKE_PULSE_TICKS`):** Al frenar desde una velocidad mayor, también se ajustan el pulso de frenado y la espera de asentamiento para asegurar que el robot quede detenido y estable antes de tomar las muestras finales y publicar los eventos de cierre por MQTT.
 
 | Parámetro (`Configuration.h`) | Modo normal | Modo rápido |
 | :--- | :---: | :---: |
@@ -231,21 +231,22 @@ Al estar todos los parámetros centralizados en `Configuration.h`, pasar de la c
 | `MAX_STRAIGHT_SPEED` / `MIN_CURVE_SPEED` | `160` / `80` | `XXX` / `XX` |
 | `CURVE_BRAKING_GAIN` | `80.0` | `XX.X` |
 | `SEARCH_FAST_SPEED` / `SEARCH_REVERSE_SPEED` | `90` / `-70` | `XX` / `-XX` |
+| `STOP_DISTANCE_CM` | `14` | `XX` |
 | `BRAKE_REVERSE_SPEED` / `BRAKE_PULSE_TICKS` | `-180` / `3` | `-XXX` / `X` |
-| `STOP_SETTLE_TICKS` | `16` | `XX` |
+| `STOP_SETTLE_TICKS` | `3` | `XX` |
 
 ### Recuperación de línea (`LINE_SEARCH`) y transición al seguimiento
 
-1. **Filtro anti-ruido:** Se exigen `LINE_LOST_SAMPLES = 3` ciclos consecutivos sin detectar línea (~96 ms) antes de iniciar la búsqueda y emitir `LINE_LOST` + `INIT_LINE_SEARCH`, evitando falsos disparos por reflejos del suelo.
+1. **Filtro anti-ruido:** Se exigen `LINE_LOST_SAMPLES = 3` ciclos consecutivos sin detectar línea (~48 ms) antes de iniciar la búsqueda y emitir `LINE_LOST` + `INIT_LINE_SEARCH`, evitando falsos disparos por reflejos del suelo.
 2. **Barrido con memoria de dirección:** En `FOLLOW_LINE` la variable `lastDirection` solo se actualiza cuando $|e_k| > 0.15$ para que el ruido en recta no altere el lado recordado. Al perder la línea, el robot gira sobre su propio eje (`90` / `-70` PWM) hacia ese lado y, si tras `900 ms` (`DIRECTION_CHANGE_TIME_MS`) no la localiza, invierte el sentido de giro.
 3. **Tiempo límite y reenganche suave:** Si el robot no consigue recuperar la línea antes de alcanzar `4800 ms` (`MAX_SEARCH_TIME_MS`, por debajo del límite de 5 s), detiene los motores. Si alguno de los sensores detecta la línea antes de alcanzar ese límite, se actualiza `lastError` con el error de la nueva lectura antes de volver a `FOLLOW_LINE`, evitando un cambio brusco en la corrección derivativa. A continuación se encola `STOP_LINE_SEARCH` seguido de `LINE_FOUND` (protegido por `lostLineSent`).
 
 ### Detección de obstáculos y parada en dos fases (`[5-8] cm`)
 
 - **Timeout corto y redondeo entero:** `measureDistance()` limita `pulseIn()` a `US_MAX_TIME_US = 5800 µs` (~100 cm) para no bloquear FreeRTOS en ausencia de eco, y convierte a centímetros mediante redondeo entero `(duration + 29UL) / 58UL` sin usar punto flotante.
-- **Doble confirmación:** `UltrasonicTask` exige `2` lecturas consecutivas $\le 15\text{ cm}$ (`STOP_DISTANCE_CM`) antes de almacenar la distancia preliminar y activar `obstacleStopRequested`.
-- **Contrafrenado cooperativo y congelación del tiempo:** Cuando se activa `obstacleStopRequested`, `LineControlTask` invoca `stopMotorsImmediately()`, aplicando un pulso de contramarcha (`BRAKE_REVERSE_SPEED = -180` PWM durante `3` ticks / ~48 ms) mediante `vTaskDelay()` (cediendo la CPU a FreeRTOS en vez de usar `delay()`) antes de apagar el puente H (`STBY = LOW`). En ese mismo instante se congela `stopElapsedTimeMs` para no sumar el asentamiento posterior al tiempo de vuelta.
-- **Medición final en reposo (`STOPPING_OBSTACLE`):** Ya detenido y con los `PING` pausados, `UltrasonicTask` espera `STOP_SETTLE_TICKS` (`16` ticks, ~256 ms en modo normal) para que el robot se asiente y realiza `3` lecturas espaciadas `48 ms` entre sí para reducir la interferencia de ecos residuales. Calcula la media redondeada de las muestras válidas (o conserva la última lectura preliminar si el obstáculo queda en zona ciega $< 2\text{ cm}$) y activa `finalDistanceReady` para que `LineControlTask` pase a `FINISHED_LAP` y encole `OBSTACLE_DETECTED`, `END_LAP` y `VISIBLE_LINE`.
+- **Doble confirmación:** `UltrasonicTask` exige `2` lecturas consecutivas $\le 14\text{ cm}$ (`STOP_DISTANCE_CM`) antes de almacenar la distancia preliminar y activar `obstacleStopRequested`.
+- **Contrafrenado cooperativo:** Cuando se activa `obstacleStopRequested`, `LineControlTask` invoca `stopMotorsImmediately()`, aplicando un pulso de contramarcha (`BRAKE_REVERSE_SPEED = -180` PWM durante `3` ticks / ~48 ms) mediante `vTaskDelay()` (cediendo la CPU a FreeRTOS en vez de usar `delay()`) antes de apagar el puente H (`STBY = LOW`) y cambiar a `STOPPING_OBSTACLE`.
+- **Medición final en reposo (`STOPPING_OBSTACLE`) y cálculo del tiempo de cierre:** Ya detenido y con los `PING` pausados, `UltrasonicTask` espera `STOP_SETTLE_TICKS` (`3` ticks, ~48 ms en modo normal) para que el robot se asiente y realiza `3` lecturas espaciadas `32 ms` (`ULTRASONIC_PERIOD_TICKS = 2`) entre sí para reducir la interferencia de ecos residuales. Calcula la media redondeada de las muestras válidas (o conserva la última lectura preliminar si el obstáculo queda en zona ciega $< 2\text{ cm}$) y activa `finalDistanceReady`. En ese momento, con la parada totalmente confirmada, `LineControlTask` pasa a `FINISHED_LAP` y encola `OBSTACLE_DETECTED`, `END_LAP` —calculando el tiempo transcurrido `millis() - state->getStartLapMs()` justo en ese instante para que coincida con el intervalo entre llegadas de `START_LAP` y `END_LAP` en el servidor— y `VISIBLE_LINE`.
 
 #### Comparativa del contrafrenado frente a otras estrategias
 
@@ -253,7 +254,7 @@ Al estar todos los parámetros centralizados en `Configuration.h`, pasar de la c
 | :--- | :--- | :--- | :--- |
 | **Parada pasiva (sin contrafrenado)**<br>*Cortar PWM y bajar `STBY`* | El robot continúa desplazándose varios centímetros por inercia de forma variable según la batería y la velocidad de entrada. | **Baja:** existe alto riesgo de sobrepasar el límite, colisionar o tener que activar la parada con demasiada antelación. | Bajo, pero con alto riesgo de penalización por distancia o colisión. |
 | **Reducción gradual de velocidad**<br>*Rampa progresiva al acercarse* | El robot comienza a decelerar con mucha antelación y recorre todo el tramo final cada vez más despacio hasta detenerse. | **Alta:** llegada muy controlada al rango objetivo. | **Negativo:** empeora significativamente el tiempo final al reducir la velocidad en la recta final. |
-| **Contrafrenado activo (implementada)**<br>*Pulso `-180` PWM (~48 ms) al llegar a `15 cm`* | Mantiene la velocidad hasta el umbral, invierte brevemente el sentido de giro de los motores para reducir la inercia y desactiva el puente H. | Se espera reducir el desplazamiento del robot por inercia y mejorar la precisión de la parada dentro del intervalo de `[5-8] cm`. | Permite mantener una velocidad elevada durante la mayor parte del recorrido, comenzando el frenado cuando se alcanza el umbral establecido. |
+| **Contrafrenado activo (implementada)**<br>*Pulso `-180` PWM (~48 ms) al llegar a `14 cm`* | Mantiene la velocidad hasta el umbral, invierte brevemente el sentido de giro de los motores para reducir la inercia y desactiva el puente H. | Se espera reducir el desplazamiento del robot por inercia y mejorar la precisión de la parada dentro del intervalo de `[5-8] cm`. | Permite mantener una velocidad elevada durante la mayor parte del recorrido, comenzando el frenado cuando se alcanza el umbral establecido. |
 
 ### Señalización con LED RGB (`LedTask`)
 
@@ -298,7 +299,7 @@ Los `PING` se comprueban con `elapsedTime >= nextPingMs` y avanzan con `nextPing
 | `STOP_LINE_SEARCH` | Opcional | - | Al volver a detectar línea desde `LINE_SEARCH` |
 | `LINE_FOUND` | Opcional | - | Tras `STOP_LINE_SEARCH` si previamente se emitió `LINE_LOST` |
 | `OBSTACLE_DETECTED` | Obligatorio | `distance` (cm) | Al completar la medición promediada en reposo |
-| `END_LAP` | Obligatorio | `time` (ms) | Tiempo congelado en el instante de frenado ante el obstáculo |
+| `END_LAP` | Obligatorio | `time` (ms) | Tiempo calculado (`millis() - startLapMs`) al encolar el cierre, una vez el robot está completamente detenido y tras medir la distancia final en reposo |
 | `VISIBLE_LINE` | Opcional | `value` (%) | `visibleSamples * 100.0 / totalSamples` con 2 decimales |
 
 ---
@@ -360,8 +361,6 @@ mosquitto_sub -v -h 193.147.79.117 -p 21883 -t /SETR/2026/15/
 
 
 - **Vídeo 2 - Vuelta completa modo rápido:** `[Añadir enlace al vídeo]`
-- **Captura de telemetría modo rápdido (`mosquitto_sub`):**
+- **Captura de telemetría modo rápido (`mosquitto_sub`):**
   
 <img width="684" height="839" alt="CapturaMQTTRapido" src="https://github.com/user-attachments/assets/8b4cd12a-038a-459d-b656-5e8d912e4b18" />
-
-

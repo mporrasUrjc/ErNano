@@ -209,7 +209,7 @@ Los valores base configurados en `Configuration.h` para el modo normal son:
 
 La velocidad base no es constante, sino que se adapta al error actual para circular más rápido en recta y mantener el control en curva:
 
-$$v_{\text{base}} = \mathrm{constrain}\left(160 - 80.0 \cdot |e_k|\, 80\, 160\right)$$
+$$v_{\text{base}} = \mathrm{constrain}\left(160 - 80.0 \cdot |e_k|,\ 80,\ 160\right)$$
 
 A partir de $v_{\text{base}}$ y la corrección $u_k$, `Motors.h` aplica control diferencial saturado en `[-255, +255]`:
 

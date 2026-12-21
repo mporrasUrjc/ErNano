@@ -348,13 +348,20 @@ mosquitto_sub -v -h 193.147.79.117 -p 21883 -t /SETR/2026/15/
 | Prueba | Tiempo de vuelta (`END_LAP`) | Distancia final (`OBSTACLE_DETECTED`) | Línea visible (`VISIBLE_LINE`) | Recuperación de línea |
 | :--- | :---: | :---: | :---: | :---: |
 | Test normal | `11.832 s` | `7 cm` | `96.50 %` | Sí |
-| Test rápido | `XX.XXX s` | `X cm` | `XX.XX %` | Sí / No |
+| Test rápido | `10.425 s` | `7 cm` | `77.61 %` | Sí |
 
 ### Vídeos y capturas
 
 - **Vídeo 1 - Vuelta completa modo normal:** `[Añadir enlace al vídeo]`
-- **Vídeo 2 - Vuelta completa modo rápido:** `[Añadir enlace al vídeo]`
-- **Captura de telemetría (`mosquitto_sub`):**
 
-<img width="1920" height="977" alt="Captura desde 2026-12-21 16-17-38" src="https://github.com/user-attachments/assets/d62b017b-bc3c-4cee-a33d-d390242558c7" />
+- **Captura de telemetría modo normal (`mosquitto_sub`):**
+
+<img width="822" height="277" alt="CapturaMQTTNormal" src="https://github.com/user-attachments/assets/79e738cd-0993-49fe-8e91-fb4f7fa75999" />
+
+
+- **Vídeo 2 - Vuelta completa modo rápido:** `[Añadir enlace al vídeo]`
+- **Captura de telemetría modo rápdido (`mosquitto_sub`):**
+  
+<img width="684" height="839" alt="CapturaMQTTRapido" src="https://github.com/user-attachments/assets/8b4cd12a-038a-459d-b656-5e8d912e4b18" />
+
 

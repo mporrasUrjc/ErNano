@@ -221,7 +221,7 @@ $$v_{\text{izq}} = \mathrm{constrain}(v_{\text{base}} + u_k,\; -255,\; 255), \qq
 
 Al estar todos los parámetros centralizados en `Configuration.h`, pasar de la configuración conservadora (**modo normal**) al **modo rápido** no requiere modificar la lógica de las tareas, sino recalibrar de forma conjunta tres bloques de constantes:
 
-- **Ganancias del PD (`PD_KP`, `PD_KD`):** Se incrementan —especialmente el término derivativo— para responder con mayor rapidez al aumentar la velocidad de paso, absorbiendo la mayor inercia y manteniendo la estabilidad en recta y en curva.
+- **Ganancias del PD (`PD_KP`, `PD_KD`):** Se incrementan, especialmente el término derivativo, para responder con mayor rapidez al aumentar la velocidad de paso, absorbiendo la mayor inercia y manteniendo la estabilidad en recta y en curva.
 - **Parámetros de seguimiento, búsqueda y frenado:** Se aumentan las velocidades de seguimiento (`MAX_STRAIGHT_SPEED`, `MIN_CURVE_SPEED` y `CURVE_BRAKING_GAIN`), junto con la velocidad e inversión de barrido en recuperación (`SEARCH_FAST_SPEED`, `SEARCH_REVERSE_SPEED` y `DIRECTION_CHANGE_TIME_MS`), el umbral de disparo (`STOP_DISTANCE_CM`) y la intensidad del pulso de contramarcha (`BRAKE_REVERSE_SPEED`).
 - **Temporización de parada y medición final (`BRAKE_PULSE_TICKS`, `STOP_SETTLE_TICKS` y `FINAL_US_SAMPLES`):** Al frenar desde una velocidad mayor, se amplían el pulso de contramarcha y la espera de asentamiento para asegurar que el robot quede detenido y estable, y se reduce el número de muestras finales promediadas de `3` a `2` para acortar la latencia antes de publicar los eventos de cierre por MQTT.
 

@@ -355,14 +355,14 @@ mosquitto_sub -v -h 193.147.79.117 -p 21883 -t /SETR/2026/15/
 
 ### Vídeos y capturas
 
-- **Vídeo 1 - Vuelta completa modo normal:** `[Añadir enlace al vídeo]`
+- **Vídeo 1 - Vuelta completa modo normal:** [Vídeo modo normal] (https://unialicante-my.sharepoint.com/:v:/r/personal/jmo61_mscloud_ua_es/_layouts/15/stream.aspx?id=%2Fpersonal%2Fjmo61_mscloud_ua_es%2FDocuments%2FOneNote%20Uploads%2Fvideo_normal.mp4&share=cQrbdrhJEKreRKOaZ5UhoaxgEgUDWX4ISUPOn2P6PqyJrAqSLA&nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0)
 
 - **Captura de telemetría modo normal (`mosquitto_sub`):**
 
 <img width="822" height="277" alt="CapturaMQTTNormal" src="https://github.com/user-attachments/assets/79e738cd-0993-49fe-8e91-fb4f7fa75999" />
 
 
-- **Vídeo 2 - Vuelta completa modo rápido:** `[Añadir enlace al vídeo]`
+- **Vídeo 2 - Vuelta completa modo rápido:** [Vídeo modo rápido] (https://unialicante-my.sharepoint.com/:v:/r/personal/jmo61_mscloud_ua_es/_layouts/15/stream.aspx?id=%2Fpersonal%2Fjmo61_mscloud_ua_es%2FDocuments%2FOneNote%20Uploads%2Fvideo_rapido.mp4&share=cQogw3mJNLRBTo12vPUPpHqQEgUDb8cBd6S1xTDGRXMcoYCWyA&nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0)
 - **Captura de telemetría modo rápido (`mosquitto_sub`):**
   
 <img width="684" height="839" alt="CapturaMQTTRapido" src="https://github.com/user-attachments/assets/8b4cd12a-038a-459d-b656-5e8d912e4b18" />

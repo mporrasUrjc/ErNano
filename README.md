@@ -221,19 +221,21 @@ $$v_{\text{izq}} = \mathrm{constrain}(v_{\text{base}} + u_k,\; -255,\; 255), \qq
 
 Al estar todos los parámetros centralizados en `Configuration.h`, pasar de la configuración conservadora (**modo normal**) al **modo rápido** no requiere modificar la lógica de las tareas, sino recalibrar de forma conjunta tres bloques de constantes:
 
-- **Ganancias del PD (`PD_KP`, `PD_KD`):** Se reajustan para responder con mayor rapidez al aumentar la velocidad de paso manteniendo la estabilidad en recta y en curva.
-- **Parámetros de seguimiento, búsqueda y frenado:** Se modifican los parámetros de seguimiento (`MAX_STRAIGHT_SPEED`, `MIN_CURVE_SPEED` y `CURVE_BRAKING_GAIN`), junto con las velocidades de recuperación (`SEARCH_FAST_SPEED`, `SEARCH_REVERSE_SPEED`), el umbral de disparo (`STOP_DISTANCE_CM`) y la intensidad del pulso de contramarcha (`BRAKE_REVERSE_SPEED`).
-- **Temporización de parada del ultrasonido (`STOP_SETTLE_TICKS`, `FINAL_US_SAMPLES` y `BRAKE_PULSE_TICKS`):** Al frenar desde una velocidad mayor, también se ajustan el pulso de frenado y la espera de asentamiento para asegurar que el robot quede detenido y estable antes de tomar las muestras finales y publicar los eventos de cierre por MQTT.
+- **Ganancias del PD (`PD_KP`, `PD_KD`):** Se incrementan —especialmente el término derivativo— para responder con mayor rapidez al aumentar la velocidad de paso, absorbiendo la mayor inercia y manteniendo la estabilidad en recta y en curva.
+- **Parámetros de seguimiento, búsqueda y frenado:** Se aumentan las velocidades de seguimiento (`MAX_STRAIGHT_SPEED`, `MIN_CURVE_SPEED` y `CURVE_BRAKING_GAIN`), junto con la velocidad e inversión de barrido en recuperación (`SEARCH_FAST_SPEED`, `SEARCH_REVERSE_SPEED` y `DIRECTION_CHANGE_TIME_MS`), el umbral de disparo (`STOP_DISTANCE_CM`) y la intensidad del pulso de contramarcha (`BRAKE_REVERSE_SPEED`).
+- **Temporización de parada y medición final (`BRAKE_PULSE_TICKS`, `STOP_SETTLE_TICKS` y `FINAL_US_SAMPLES`):** Al frenar desde una velocidad mayor, se amplían el pulso de contramarcha y la espera de asentamiento para asegurar que el robot quede detenido y estable, y se reduce el número de muestras finales promediadas de `3` a `2` para acortar la latencia antes de publicar los eventos de cierre por MQTT.
 
 | Parámetro (`Configuration.h`) | Modo normal | Modo rápido |
 | :--- | :---: | :---: |
-| `PD_KP` / `PD_KD` | `65.0` / `105.0` | `XX.X` / `XX.X` |
-| `MAX_STRAIGHT_SPEED` / `MIN_CURVE_SPEED` | `160` / `80` | `XXX` / `XX` |
-| `CURVE_BRAKING_GAIN` | `80.0` | `XX.X` |
-| `SEARCH_FAST_SPEED` / `SEARCH_REVERSE_SPEED` | `90` / `-70` | `XX` / `-XX` |
-| `STOP_DISTANCE_CM` | `14` | `XX` |
-| `BRAKE_REVERSE_SPEED` / `BRAKE_PULSE_TICKS` | `-180` / `3` | `-XXX` / `X` |
-| `STOP_SETTLE_TICKS` | `3` | `XX` |
+| `PD_KP` / `PD_KD` | `65.0` / `105.0` | `75.0` / `190.0` |
+| `MAX_STRAIGHT_SPEED` / `MIN_CURVE_SPEED` | `160` / `80` | `235` / `105` |
+| `CURVE_BRAKING_GAIN` | `80.0` | `110.0` |
+| `SEARCH_FAST_SPEED` / `SEARCH_REVERSE_SPEED` | `90` / `-70` | `125` / `-95` |
+| `DIRECTION_CHANGE_TIME_MS` | `900 ms` | `600 ms` |
+| `STOP_DISTANCE_CM` | `14 cm` | `17 cm` |
+| `BRAKE_REVERSE_SPEED` / `BRAKE_PULSE_TICKS` | `-180` / `3` | `-230` / `4` |
+| `STOP_SETTLE_TICKS` | `3` (~48 ms) | `5` (~80 ms) |
+| `FINAL_US_SAMPLES` | `3` | `2` |
 
 ### Recuperación de línea (`LINE_SEARCH`) y transición al seguimiento
 
